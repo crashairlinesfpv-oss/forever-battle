@@ -31,6 +31,7 @@ jobs:
             ldflags="-s -w -X main.Version=${version}"
             if [ -n "${BATTLE_API_URL}" ]; then
               ldflags="${ldflags} -X main.defaultAPI=${BATTLE_API_URL}"
+              ldflags="${ldflags} -X main.defaultManifest=https://github.com/${GITHUB_REPOSITORY}/releases/latest/download/manifest.json"
             fi
             if [ "${goos}" = "windows" ]; then
               ldflags="${ldflags} -H windowsgui"
@@ -43,7 +44,7 @@ jobs:
           darwin amd64 forever-battle-darwin-amd64
           darwin arm64 forever-battle-darwin-arm64
           EOF
-          (cd addon && zip -r ../dist/addon.zip ForeverBattle.toc ForeverBattle.lua)
+          (cd addon && zip -r ../dist/addon.zip ForeverBattle.toc ForeverBattle.lua notice.lua)
           sha=$(sha256sum dist/addon.zip | awk '{print $1}')
           addon_ver=$(awk -F': ' '/^## Version:/ {print $2}' addon/ForeverBattle.toc | tr -d '\r')
           cat > dist/manifest.json <<JSON

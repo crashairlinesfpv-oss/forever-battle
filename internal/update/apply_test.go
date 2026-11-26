@@ -44,6 +44,24 @@ func TestApplyInstallsMatchingZip(t *testing.T) {
 	}
 }
 
+func TestWriteOffer(t *testing.T) {
+	forever := filepath.Join(t.TempDir(), "_forever_")
+	if err := WriteOffer(forever, "0.2.0"); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(filepath.Join(forever, "Interface", "AddOns", "ForeverBattle", "notice.lua"))
+	if err != nil || !strings.Contains(string(data), `"0.2.0"`) {
+		t.Fatalf("notice %q %v", data, err)
+	}
+	if err := WriteOffer(forever, ""); err != nil {
+		t.Fatal(err)
+	}
+	data, err = os.ReadFile(filepath.Join(forever, "Interface", "AddOns", "ForeverBattle", "notice.lua"))
+	if err != nil || strings.Contains(string(data), "0.2.0") {
+		t.Fatalf("cleared notice %q %v", data, err)
+	}
+}
+
 func TestApplyRejectsBadHash(t *testing.T) {
 	payload := zipBytes(t, map[string]string{"ForeverBattle.lua": "-- no\n", "ForeverBattle.toc": "## Version: 9.0.0\n"})
 	mux := http.NewServeMux()

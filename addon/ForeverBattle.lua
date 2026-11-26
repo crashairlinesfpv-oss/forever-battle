@@ -279,6 +279,31 @@ local function scheduleGear()
 	end
 end
 
+local function versionParts(text)
+	local parts = {}
+	for number in tostring(text):gmatch("%d+") do
+		parts[#parts + 1] = tonumber(number)
+	end
+	return parts
+end
+
+local function versionNewer(remote, localVersion)
+	local remoteParts = versionParts(remote)
+	local localParts = versionParts(localVersion)
+	local count = #remoteParts
+	if #localParts > count then
+		count = #localParts
+	end
+	for i = 1, count do
+		local remotePart = remoteParts[i] or 0
+		local localPart = localParts[i] or 0
+		if remotePart ~= localPart then
+			return remotePart > localPart
+		end
+	end
+	return false
+end
+
 local function status()
 	local _, class, level, zone = identity()
 	local queued = ForeverBattleDB.lines and #ForeverBattleDB.lines or 0
@@ -335,10 +360,13 @@ frame:SetScript("OnEvent", function(_, event, ...)
 			return
 		end
 		ForeverBattleDB = ForeverBattleDB or {}
-		if ForeverBattleDB.seenVersion and ForeverBattleDB.seenVersion ~= VERSION then
-			say("Updated to " .. VERSION .. ".")
-		end
+		local updated = ForeverBattleDB.seenVersion and ForeverBattleDB.seenVersion ~= VERSION
 		ForeverBattleDB.seenVersion = VERSION
+		if updated then
+			say("Updated to " .. VERSION .. ".")
+		elseif type(ForeverBattleOffer) == "string" and versionNewer(ForeverBattleOffer, VERSION) then
+			say("Forever Battle " .. ForeverBattleOffer .. " is available. Type /battle update, then /reload.")
+		end
 		return
 	end
 	if event == "PLAYER_LOGIN" then

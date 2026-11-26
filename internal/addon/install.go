@@ -1,6 +1,7 @@
 package addon
 
 import (
+	"errors"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -24,9 +25,12 @@ func Ensure(foreverDir string, files fs.FS) error {
 	if err := os.MkdirAll(dest, 0o755); err != nil {
 		return err
 	}
-	for _, name := range []string{"ForeverBattle.toc", "ForeverBattle.lua"} {
+	for _, name := range []string{"ForeverBattle.toc", "ForeverBattle.lua", "notice.lua"} {
 		data, err := fs.ReadFile(files, name)
 		if err != nil {
+			if name == "notice.lua" && errors.Is(err, fs.ErrNotExist) {
+				continue
+			}
 			return err
 		}
 		if err := os.WriteFile(filepath.Join(dest, name), data, 0o644); err != nil {

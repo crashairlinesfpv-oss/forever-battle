@@ -48,6 +48,7 @@ type app struct {
 	nextSearch time.Time
 	nextSave   time.Time
 	updateNote bool
+	offerNote  bool
 	toldWait   bool
 	askedPick  bool
 }
@@ -281,6 +282,26 @@ func (a *app) send(ctx context.Context) {
 	}
 }
 
+type updateAction int
+
+const (
+	updateClear updateAction = iota
+	updateApply
+	updateOffer
+)
+
+// decideUpdate applies a download when the player asked or the game is closed.
+// While the game is open, the new version is only recorded for the login message.
+func decideUpdate(newer, force, gameOpen bool) updateAction {
+	if !newer {
+		return updateClear
+	}
+	if force || !gameOpen {
+		return updateApply
+	}
+	return updateOffer
+}
+
 func (a *app) maybeUpdate(_ context.Context, now bool) {
 	if a.cfg.WowDir == "" {
 		return
@@ -296,15 +317,45 @@ func (a *app) maybeUpdate(_ context.Context, now bool) {
 		}
 		return
 	}
-	version, changed, err := update.Apply(a.client, a.cfg.ManifestURL, a.cfg.WowDir)
+	manifest, err := update.Fetch(a.client, a.cfg.ManifestURL)
 	if err != nil {
 		log.Printf("update: %v", err)
 		return
 	}
-	if changed {
-		log.Printf("addon updated to %s; reload the UI in game", version)
-	} else if now {
-		log.Printf("addon is current (%s)", addon.Version(a.cfg.WowDir))
+	installed := addon.Version(a.cfg.WowDir)
+	switch decideUpdate(update.Newer(manifest.Addon.Version, installed), now, wowfind.GameOpen()) {
+	case updateApply:
+		version, changed, err := update.Apply(a.client, a.cfg.ManifestURL, a.cfg.WowDir)
+		if err != nil {
+			log.Printf("update: %v", err)
+			return
+		}
+		if err := update.WriteOffer(a.cfg.WowDir, ""); err != nil {
+			log.Printf("update: %v", err)
+		}
+		a.offerNote = false
+		if changed {
+			log.Printf("addon updated to %s; reload the UI in game", version)
+		} else if now {
+			log.Printf("addon is current (%s)", addon.Version(a.cfg.WowDir))
+		}
+	case updateOffer:
+		if err := update.WriteOffer(a.cfg.WowDir, manifest.Addon.Version); err != nil {
+			log.Printf("update: %v", err)
+			return
+		}
+		if now || !a.offerNote {
+			log.Printf("addon %s is available; it shows in game after a reload", manifest.Addon.Version)
+			a.offerNote = true
+		}
+	default:
+		if err := update.WriteOffer(a.cfg.WowDir, ""); err != nil {
+			log.Printf("update: %v", err)
+		}
+		a.offerNote = false
+		if now {
+			log.Printf("addon is current (%s)", installed)
+		}
 	}
 }
 

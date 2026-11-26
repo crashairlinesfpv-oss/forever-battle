@@ -29,8 +29,9 @@ import (
 var addonFS embed.FS
 
 var (
-	defaultAPI = "http://127.0.0.1:8787"
-	Version    = "0.1.0"
+	defaultAPI      = "http://127.0.0.1:8787"
+	defaultManifest = ""
+	Version         = "0.1.0"
 )
 
 func main() {
@@ -92,7 +93,7 @@ func main() {
 	defer stop()
 	err = run.Loop(ctx, run.Options{
 		API:         firstNonEmpty(*apiFlag, os.Getenv("BATTLE_API"), cfg.APIURL, readAPIFile(exe), defaultAPI),
-		ManifestURL: firstNonEmpty(*manifestFlag, os.Getenv("BATTLE_MANIFEST"), cfg.ManifestURL),
+		ManifestURL: firstNonEmpty(*manifestFlag, os.Getenv("BATTLE_MANIFEST"), cfg.ManifestURL, defaultManifest),
 		WowDir:      *wowFlag,
 		Version:     Version,
 		Addon:       func(dir string) error { return addon.Ensure(dir, files) },
