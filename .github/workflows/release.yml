@@ -21,6 +21,10 @@ jobs:
           BATTLE_API_URL: ${{ vars.BATTLE_API_URL }}
         run: |
           set -euo pipefail
+          if [ -z "${BATTLE_API_URL}" ]; then
+            echo "Set the BATTLE_API_URL repository variable to the worker URL before tagging."
+            exit 1
+          fi
           version="${GITHUB_REF_NAME#v}"
           mkdir -p dist
           while read -r goos goarch name; do
@@ -58,4 +62,9 @@ jobs:
           JSON
       - uses: softprops/action-gh-release@v2
         with:
+          name: Forever Battle ${{ github.ref_name }}
+          body: |
+            Windows: download `forever-battle-windows-amd64.exe` and run it once. Restart WoW after that.
+
+            The program copies itself, starts with Windows, and installs the addon. The first time, confirm the `_forever_` folder if it asks.
           files: dist/*
