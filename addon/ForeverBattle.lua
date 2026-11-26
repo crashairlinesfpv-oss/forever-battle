@@ -2,7 +2,7 @@
 -- A launcher on this computer reads the chat log and forwards it.
 -- The line is hidden from chat. A whisper to yourself is not logged by the client.
 local PREFIX = "FB1|"
-local VERSION = "0.1.7"
+local VERSION = "0.1.8"
 local CHANNEL = "ForeverBattle"
 local CHANNEL_PASS = "foreverbattle"
 local DRIP = 1.25
@@ -146,26 +146,20 @@ local function enqueue(line)
 end
 
 local function playerName()
-	local name, realm
-	if type(UnitFullName) == "function" then
-		name, realm = UnitFullName("player")
+	local first, surname = UnitName("player")
+	if type(first) ~= "string" or first == "" then
+		return "Unknown"
 	end
-	if type(name) ~= "string" or name == "" then
-		name = UnitName("player")
+	local separator = " "
+	local consts = Constants and Constants.CharacterNameSeparatorConsts
+	if type(consts) == "table" and type(consts.CHARACTERNAME_SURNAME_SEPARATOR) == "string" and consts.CHARACTERNAME_SURNAME_SEPARATOR ~= "" then
+		separator = consts.CHARACTERNAME_SURNAME_SEPARATOR
 	end
-	if type(name) ~= "string" or name == "" then
-		name = "Unknown"
+	first = sanitize(first)
+	if type(surname) == "string" and surname ~= "" and not first:find(surname, 1, true) then
+		first = first .. separator .. sanitize(surname)
 	end
-	if type(realm) ~= "string" or realm == "" then
-		if type(GetRealmName) == "function" then
-			realm = GetRealmName()
-		end
-	end
-	name = sanitize(name)
-	if type(realm) == "string" and realm ~= "" then
-		name = name .. "-" .. sanitize(realm)
-	end
-	return name
+	return first
 end
 
 local function identity()
