@@ -2,16 +2,14 @@
 -- A launcher on this computer reads the chat log and forwards it.
 -- The line is kept out of the chat windows. The game still writes it to the log.
 local PREFIX = "FB1|"
-local VERSION = "0.1.10"
+local VERSION = "0.1.11"
 local CHANNEL = "ForeverBattle"
 local CHANNEL_PASS = "foreverbattle"
-local DRIP = 1.25
 
 ForeverBattleDB = ForeverBattleDB or {}
 
 local frame = CreateFrame("Frame")
 local queue = {}
-local dripping = false
 
 local SLOTS = {
 	1, 2, 3, 15, 5, 4, 19, 9,
@@ -76,94 +74,38 @@ local function ensureChannel()
 end
 
 local playerName
-local PUMP_LIMIT = 15
-local waitingForCombat = false
-local pumpTries = 0
-local sendBlocked = false
+-- True only while a slash command or a mouse click is running.
+-- C_ChatInfo.SendChatMessage to CHANNEL requires that hardware event, indoors too,
+-- and the target is the channel number as a string. The call returns nothing.
+local hardware = false
 
-local function inCombat()
-	return type(InCombatLockdown) == "function" and InCombatLockdown()
-end
-
-local function noteTry(text)
+local function speak(line)
+	local id = channelID()
 	ForeverBattleDB = ForeverBattleDB or {}
-	ForeverBattleDB.lastTry = text
-end
-
--- nil, true, and 0 are the answers this client gives for a message it took.
-local function accepted(ok, result)
-	if sendBlocked or not ok then
+	if type(id) ~= "number" or id < 1 then
+		ForeverBattleDB.lastTry = "no channel"
 		return false
 	end
-	return result == nil or result == true or result == 0
-end
-
-local function chatSenders()
-	local senders = {}
-	if type(C_ChatInfo) == "table" and type(C_ChatInfo.SendChatMessage) == "function" then
-		senders[#senders + 1] = C_ChatInfo.SendChatMessage
-	end
-	if type(SendChatMessage) == "function" and SendChatMessage ~= senders[1] then
-		senders[#senders + 1] = SendChatMessage
-	end
-	return senders
-end
-
-local function tryChat(send, line, kind, target)
-	sendBlocked = false
-	local ok, result = pcall(send, line, kind, nil, target)
-	noteTry(kind .. " " .. tostring(target) .. " ok=" .. tostring(ok) .. " result=" .. tostring(result) .. " blocked=" .. tostring(sendBlocked))
-	return accepted(ok, result)
-end
-
--- A whisper to yourself is the line this client's chat log actually records.
--- The custom channel never showed up there, including the city test at 01:07.
-local function tryWhisper(line)
-	local who = playerName()
-	if who == "" or who == "Unknown" then
+	local send = C_ChatInfo and C_ChatInfo.SendChatMessage or SendChatMessage
+	if type(send) ~= "function" then
+		ForeverBattleDB.lastTry = "no send"
 		return false
 	end
-	for _, send in ipairs(chatSenders()) do
-		if tryChat(send, line, "WHISPER", who) then
-			return true
-		end
-		local first = who:match("^(%S+)")
-		if first and first ~= who and tryChat(send, line, "WHISPER", first) then
-			return true
-		end
-	end
-	return false
+	send(line, "CHANNEL", nil, tostring(id))
+	ForeverBattleDB.lastTry = "CHANNEL " .. tostring(id)
+	return true
 end
-
-local function tryChannel(line)
-	local id = ensureChannel()
-	if id < 1 then
-		noteTry("channel missing")
-		return false
-	end
-	for _, send in ipairs(chatSenders()) do
-		if tryChat(send, line, "CHANNEL", id) or tryChat(send, line, "CHANNEL", CHANNEL) then
-			return true
-		end
-	end
-	return false
-end
-
-local function transmit(line)
-	local whispered = tryWhisper(line)
-	local channeled = tryChannel(line)
-	return whispered or channeled
-end
-
-local startPump
 
 local clickArmed = false
 
 local function onWorldClick()
-	if #queue == 0 or inCombat() then
+	if #queue == 0 then
 		return
 	end
-	if transmit(queue[1]) then
+	hardware = true
+	local sent = speak(queue[1])
+	hardware = false
+	if sent then
 		table.remove(queue, 1)
 	end
 end
@@ -174,70 +116,24 @@ local function armClick()
 	end
 	clickArmed = true
 	if type(WorldFrame) == "table" and type(WorldFrame.HookScript) == "function" then
-		pcall(WorldFrame.HookScript, WorldFrame, "OnMouseDown", onWorldClick)
+		WorldFrame:HookScript("OnMouseDown", onWorldClick)
 	end
 end
 
 local function emitNow(line)
 	remember(line)
-	armClick()
-	if transmit(line) then
+	if hardware and speak(line) then
 		return
 	end
 	queue[#queue + 1] = line
 	while #queue > 40 do
 		table.remove(queue, 1)
 	end
-	startPump()
-end
-
-function startPump()
-	if dripping then
-		return
-	end
-	dripping = true
-	pumpTries = 0
-	local function step()
-		if #queue == 0 then
-			dripping = false
-			waitingForCombat = false
-			return
-		end
-		if inCombat() then
-			dripping = false
-			waitingForCombat = true
-			return
-		end
-		if transmit(queue[1]) then
-			table.remove(queue, 1)
-			pumpTries = 0
-			if #queue == 0 then
-				dripping = false
-				return
-			end
-		else
-			pumpTries = pumpTries + 1
-			if pumpTries >= PUMP_LIMIT then
-				dripping = false
-				return
-			end
-		end
-		if type(C_Timer) == "table" and type(C_Timer.After) == "function" then
-			C_Timer.After(DRIP, step)
-		else
-			dripping = false
-		end
-	end
-	step()
+	armClick()
 end
 
 local function enqueue(line)
 	remember(line)
-	queue[#queue + 1] = line
-	while #queue > 40 do
-		table.remove(queue, 1)
-	end
-	startPump()
 end
 
 function playerName()
@@ -481,11 +377,13 @@ SlashCmdList.BATTLE = function(raw)
 		emitNow(PREFIX .. "U|" .. VERSION .. "|" .. newID())
 		say("Reload the UI, then reload once more. The second reload says the result in this chat.")
 	elseif text == "test" then
+		hardware = true
 		sendLevel(UnitLevel("player") or 1, true)
-		if channelID() > 0 then
+		hardware = false
+		if ForeverBattleDB.lastTry and ForeverBattleDB.lastTry:sub(1, 8) == "CHANNEL " then
 			say("Sent a test level-up. It goes to the admin, not the group.")
 		else
-			say("Queued a test level-up. Joining the ForeverBattle channel.")
+			say("Click once in the world. A channel message has to come from a click or a command.")
 		end
 	elseif text == "gear" then
 		say("Gear updates are off in this version.")
@@ -495,20 +393,6 @@ SlashCmdList.BATTLE = function(raw)
 end
 
 frame:SetScript("OnEvent", function(_, event, ...)
-	if event == "ADDON_ACTION_BLOCKED" or event == "ADDON_ACTION_FORBIDDEN" then
-		local who = ...
-		if who == nil or who == "ForeverBattle" then
-			sendBlocked = true
-		end
-		return
-	end
-	if event == "PLAYER_REGEN_ENABLED" then
-		if waitingForCombat or #queue > 0 then
-			waitingForCombat = false
-			startPump()
-		end
-		return
-	end
 	if event == "ADDON_LOADED" then
 		local name = ...
 		if name ~= "ForeverBattle" then
@@ -541,6 +425,3 @@ end)
 frame:RegisterEvent("ADDON_LOADED")
 frame:RegisterEvent("PLAYER_LOGIN")
 frame:RegisterEvent("PLAYER_LEVEL_UP")
-frame:RegisterEvent("PLAYER_REGEN_ENABLED")
-frame:RegisterEvent("ADDON_ACTION_BLOCKED")
-frame:RegisterEvent("ADDON_ACTION_FORBIDDEN")
