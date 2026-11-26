@@ -56,7 +56,7 @@ describe("protocol v1", () => {
     await handleAdminCommand(store, tg, settings, "1", "/allow 11111111-2222-4333-8444-555555555555");
     const posted = await applyEvent(store, tg, settings, event, now);
     expect(posted.status).toBe(200);
-    const level = tg.sent.find((message) => message.chatId === "-100" && message.text.includes("level 24"));
+    const level = tg.sent.find((message) => message.chatId === "-100" && message.text.includes("Level 24"));
     expect(level?.silent).toBe(false);
     expect(level?.text).toContain("Redridge Mountains");
   });
@@ -75,7 +75,7 @@ describe("protocol v1", () => {
     await applyEvent(store, tg, settings, event, now);
     const again = await applyEvent(store, tg, settings, event, now);
     expect(again.body.duplicate).toBe(true);
-    const levels = tg.sent.filter((message) => message.chatId === "-100" && message.text.includes("is level 20"));
+    const levels = tg.sent.filter((message) => message.chatId === "-100" && message.text.includes("Level 20"));
     expect(levels).toHaveLength(1);
     expect(levels[0]?.silent).toBe(false);
     expect(tg.edits.length + tg.pins.length).toBeGreaterThan(0);

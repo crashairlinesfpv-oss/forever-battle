@@ -8,12 +8,13 @@ interface ApiResult {
 
 export function telegram(token: string): Telegram {
   return {
-    async send(chatId, text, silent) {
+    async send(chatId, text, silent, html) {
       const data = await call(token, "sendMessage", {
         chat_id: chatId,
         text,
         disable_notification: silent,
         disable_web_page_preview: true,
+        ...(html ? { parse_mode: "HTML" } : {}),
       });
       if (!data.ok) throw new Error(data.description || "telegram send failed");
       return data.result?.message_id ?? null;

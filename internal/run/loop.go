@@ -309,7 +309,7 @@ func (a *app) maybeUpdate(_ context.Context, now bool) {
 	if !now && time.Now().Before(a.nextUpdate) {
 		return
 	}
-	a.nextUpdate = time.Now().Add(6 * time.Hour)
+	a.nextUpdate = time.Now().Add(30 * time.Minute)
 	if a.cfg.ManifestURL == "" {
 		if now || !a.updateNote {
 			log.Print("addon updates are not configured")

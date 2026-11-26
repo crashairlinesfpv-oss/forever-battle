@@ -2,7 +2,7 @@
 -- A launcher on this computer reads the chat log and forwards it.
 -- The line is hidden from chat. A whisper to yourself is not logged by the client.
 local PREFIX = "FB1|"
-local VERSION = "0.1.2"
+local VERSION = "0.1.4"
 local CHANNEL = "ForeverBattle"
 local CHANNEL_PASS = "foreverbattle"
 local DRIP = 1.25
@@ -304,6 +304,34 @@ local function versionNewer(remote, localVersion)
 	return false
 end
 
+local function updateReady()
+	return type(ForeverBattleOffer) == "string" and versionNewer(ForeverBattleOffer, VERSION)
+end
+
+local reminded = false
+local function remindUpdate()
+	if not updateReady() then
+		return
+	end
+	say("Version " .. ForeverBattleOffer .. " is ready. Type /battle update, then /reload.")
+	if reminded then
+		return
+	end
+	reminded = true
+	local function again()
+		if not updateReady() then
+			return
+		end
+		say("Version " .. ForeverBattleOffer .. " is ready. Type /battle update, then /reload.")
+		if type(C_Timer) == "table" and type(C_Timer.After) == "function" then
+			C_Timer.After(30 * 60, again)
+		end
+	end
+	if type(C_Timer) == "table" and type(C_Timer.After) == "function" then
+		C_Timer.After(30 * 60, again)
+	end
+end
+
 local function status()
 	local _, class, level, zone = identity()
 	local queued = ForeverBattleDB.lines and #ForeverBattleDB.lines or 0
@@ -364,8 +392,6 @@ frame:SetScript("OnEvent", function(_, event, ...)
 		ForeverBattleDB.seenVersion = VERSION
 		if updated then
 			say("Updated to " .. VERSION .. ".")
-		elseif type(ForeverBattleOffer) == "string" and versionNewer(ForeverBattleOffer, VERSION) then
-			say("Forever Battle " .. ForeverBattleOffer .. " is available. Type /battle update, then /reload.")
 		end
 		return
 	end
@@ -373,6 +399,7 @@ frame:SetScript("OnEvent", function(_, event, ...)
 		enableLog()
 		ensureChannel()
 		sendHello()
+		remindUpdate()
 		return
 	end
 	if event == "PLAYER_LEVEL_UP" then

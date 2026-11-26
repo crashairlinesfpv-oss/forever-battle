@@ -3,7 +3,7 @@ import { enrollText, ladderText, levelText } from "./text.ts";
 import type { Character, GearSlot, Incoming, Outcome, Settings } from "./types.ts";
 
 export interface Telegram {
-  send(chatId: string, text: string, silent: boolean): Promise<number | null>;
+  send(chatId: string, text: string, silent: boolean, html?: boolean): Promise<number | null>;
   edit(chatId: string, messageId: number, text: string): Promise<boolean>;
   pin(chatId: string, messageId: number): Promise<void>;
 }
@@ -35,7 +35,7 @@ export async function applyEvent(
 
   if (event.kind === "level_up" && event.test) {
     if (!settings.adminChatId) return { status: 503, body: { ok: false, error: "no_admin" } };
-    await tg.send(settings.adminChatId, `[test] ${levelText(event.char!, event.class ?? "", event.level!, event.zone ?? "")}`, true);
+    await tg.send(settings.adminChatId, levelText(event.char!, event.class ?? "", event.level!, event.zone ?? "", true), true, true);
     await store.markSeen(event.id!, now);
     return { status: 200, body: { ok: true } };
   }
@@ -46,7 +46,7 @@ export async function applyEvent(
       await saveCharacter(store, event, now);
       return { status: 503, body: { ok: false, error: "no_group" } };
     }
-    await tg.send(group, levelText(event.char!, event.class ?? "", event.level!, event.zone ?? ""), false);
+    await tg.send(group, levelText(event.char!, event.class ?? "", event.level!, event.zone ?? ""), false, true);
     await saveCharacter(store, event, now);
     await store.markSeen(event.id!, now);
     try {
