@@ -1,0 +1,61 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.24"
+      - run: go test ./...
+      - name: Build launchers and the addon manifest
+        env:
+          BATTLE_API_URL: ${{ vars.BATTLE_API_URL }}
+        run: |
+          set -euo pipefail
+          version="${GITHUB_REF_NAME#v}"
+          mkdir -p dist
+          while read -r goos goarch name; do
+            ldflags="-s -w -X main.Version=${version}"
+            if [ -n "${BATTLE_API_URL}" ]; then
+              ldflags="${ldflags} -X main.defaultAPI=${BATTLE_API_URL}"
+            fi
+            if [ "${goos}" = "windows" ]; then
+              ldflags="${ldflags} -H windowsgui"
+            fi
+            CGO_ENABLED=0 GOOS="${goos}" GOARCH="${goarch}" go build -ldflags "${ldflags}" -o "dist/${name}" .
+          done <<EOF
+          windows amd64 forever-battle-windows-amd64.exe
+          linux amd64 forever-battle-linux-amd64
+          linux arm64 forever-battle-linux-arm64
+          darwin amd64 forever-battle-darwin-amd64
+          darwin arm64 forever-battle-darwin-arm64
+          EOF
+          (cd addon && zip -r ../dist/addon.zip ForeverBattle.toc ForeverBattle.lua)
+          sha=$(sha256sum dist/addon.zip | awk '{print $1}')
+          addon_ver=$(awk -F': ' '/^## Version:/ {print $2}' addon/ForeverBattle.toc | tr -d '\r')
+          cat > dist/manifest.json <<JSON
+          {
+            "addon": {
+              "version": "${addon_ver}",
+              "url": "https://github.com/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}/addon.zip",
+              "sha256": "${sha}",
+              "protocol": 1
+            },
+            "launcher": {
+              "version": "${version}",
+              "protocol": 1
+            }
+          }
+          JSON
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*

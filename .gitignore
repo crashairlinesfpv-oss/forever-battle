@@ -1,0 +1,8 @@
+bot/node_modules/
+bot/.wrangler/
+bot/.dev.vars
+api.txt
+dist/
+*.log
+forever-battle
+forever-battle.exe

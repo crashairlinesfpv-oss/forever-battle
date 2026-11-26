@@ -1,0 +1,7 @@
+# Leave TELEGRAM_TOKEN empty for a local run. The worker stores events and prints
+# the Telegram messages it would have sent.
+TELEGRAM_TOKEN=
+ADMIN_CHAT_ID=1
+GROUP_CHAT_ID=-100
+WEBHOOK_SECRET=
+PAGE_KEY=

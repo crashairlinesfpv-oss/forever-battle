@@ -1,0 +1,8 @@
+name = "forever-battle"
+main = "src/index.ts"
+compatibility_date = "2026-11-26"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "forever_battle_db"
+database_id = "40cbb2ee-f5ab-4bb8-9458-6c8ea66f8b4b"

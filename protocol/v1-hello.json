@@ -1,0 +1,12 @@
+{
+  "v": 1,
+  "kind": "hello",
+  "id": "hello-mira-24",
+  "install_id": "11111111-2222-4333-8444-555555555555",
+  "char": "Mira",
+  "class": "WARRIOR",
+  "level": 23,
+  "zone": "Lakeshire",
+  "ts": 1764170000,
+  "launcher": "0.1.0"
+}

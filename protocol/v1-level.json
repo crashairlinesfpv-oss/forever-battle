@@ -1,0 +1,13 @@
+{
+  "v": 1,
+  "kind": "level_up",
+  "id": "aabbccdd0001",
+  "install_id": "11111111-2222-4333-8444-555555555555",
+  "char": "Mira",
+  "class": "WARRIOR",
+  "level": 24,
+  "zone": "Redridge Mountains",
+  "ts": 1764180000,
+  "launcher": "0.1.0",
+  "note": "ignored"
+}

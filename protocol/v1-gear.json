@@ -1,0 +1,15 @@
+{
+  "v": 1,
+  "kind": "gear",
+  "id": "aabbccdd0002",
+  "install_id": "11111111-2222-4333-8444-555555555555",
+  "char": "Mira",
+  "class": "WARRIOR",
+  "level": 24,
+  "zone": "Redridge Mountains",
+  "ts": 1764180300,
+  "gear": [
+    {"slot": 1, "item": 19019, "name": "Crown of the Firelord", "quality": 4, "ilvl": 80, "enchant": 0},
+    {"slot": 16, "item": 19019, "name": "Thunderfury", "quality": 5, "ilvl": 80, "enchant": 2564}
+  ]
+}
