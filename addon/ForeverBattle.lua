@@ -1,8 +1,8 @@
 -- Forever Battle sends one tagged line per event on a passworded channel.
 -- A launcher on this computer reads the chat log and forwards it.
--- The line is hidden from chat. A whisper to yourself is not logged by the client.
+-- The line is kept out of the chat windows. The game still writes it to the log.
 local PREFIX = "FB1|"
-local VERSION = "0.1.8"
+local VERSION = "0.1.9"
 local CHANNEL = "ForeverBattle"
 local CHANNEL_PASS = "foreverbattle"
 local DRIP = 1.25
@@ -75,19 +75,90 @@ local function ensureChannel()
 	return channelID()
 end
 
+local PUMP_LIMIT = 15
+local waitingForCombat = false
+local pumpTries = 0
+local flushPending = false
+local sendBlocked = false
+
+local function inCombat()
+	return type(InCombatLockdown) == "function" and InCombatLockdown()
+end
+
+local function hideChannel()
+	for i = 1, (NUM_CHAT_WINDOWS or 10) do
+		local cf = _G["ChatFrame" .. i]
+		if type(cf) == "table" then
+			if type(cf.RemoveChannel) == "function" then
+				pcall(cf.RemoveChannel, cf, CHANNEL)
+			elseif type(ChatFrame_RemoveChannel) == "function" then
+				pcall(ChatFrame_RemoveChannel, cf, CHANNEL)
+			end
+		end
+	end
+end
+
+-- nil, true, and 0 are the answers this client gives for a message it took.
+local function accepted(ok, result)
+	if sendBlocked or not ok then
+		return false
+	end
+	return result == nil or result == true or result == 0
+end
+
+local function scheduleFlush()
+	if flushPending then
+		return
+	end
+	flushPending = true
+	local function go()
+		flushPending = false
+		if type(LoggingChat) ~= "function" then
+			return
+		end
+		-- Closing the log is what makes the new line visible to the launcher.
+		pcall(LoggingChat, false)
+		pcall(LoggingChat, true)
+	end
+	if type(C_Timer) == "table" and type(C_Timer.After) == "function" then
+		C_Timer.After(0.4, go)
+	else
+		go()
+	end
+end
+
+local function trySend(send, line, target)
+	sendBlocked = false
+	local ok, result = pcall(send, line, "CHANNEL", nil, target)
+	return accepted(ok, result)
+end
+
 local function transmit(line)
+	if inCombat() then
+		return false
+	end
 	local id = ensureChannel()
 	if id < 1 then
 		return false
 	end
-	local send = SendChatMessage
+	hideChannel()
+	local senders = {}
 	if type(C_ChatInfo) == "table" and type(C_ChatInfo.SendChatMessage) == "function" then
-		send = C_ChatInfo.SendChatMessage
+		senders[#senders + 1] = C_ChatInfo.SendChatMessage
 	end
-	if type(send) ~= "function" then
-		return false
+	if type(SendChatMessage) == "function" and SendChatMessage ~= senders[1] then
+		senders[#senders + 1] = SendChatMessage
 	end
-	return pcall(send, line, "CHANNEL", nil, id)
+	local targets = { id, CHANNEL }
+	for _, send in ipairs(senders) do
+		for _, target in ipairs(targets) do
+			if trySend(send, line, target) then
+				scheduleFlush()
+				return true
+			end
+		end
+	end
+	return false
 end
 
 local startPump
@@ -109,23 +180,31 @@ function startPump()
 		return
 	end
 	dripping = true
+	pumpTries = 0
 	local function step()
 		if #queue == 0 then
 			dripping = false
+			waitingForCombat = false
 			return
 		end
-		if not transmit(queue[1]) then
-			if type(C_Timer) == "table" and type(C_Timer.After) == "function" then
-				C_Timer.After(DRIP, step)
-			else
-				dripping = false
-			end
-			return
-		end
-		table.remove(queue, 1)
-		if #queue == 0 then
+		if inCombat() then
 			dripping = false
+			waitingForCombat = true
 			return
+		end
+		if transmit(queue[1]) then
+			table.remove(queue, 1)
+			pumpTries = 0
+			if #queue == 0 then
+				dripping = false
+				return
+			end
+		else
+			pumpTries = pumpTries + 1
+			if pumpTries >= PUMP_LIMIT then
+				dripping = false
+				return
+			end
 		end
 		if type(C_Timer) == "table" and type(C_Timer.After) == "function" then
 			C_Timer.After(DRIP, step)
@@ -371,7 +450,8 @@ local function hideNotice(...)
 	return false
 end
 
-ChatFrame_AddMessageEventFilter("CHAT_MSG_CHANNEL", hideLine)
+-- A channel-message filter on this client keeps the line out of WoWChatLog.txt.
+-- The channel is removed from the chat windows instead. Whisper lines stay hidden.
 ChatFrame_AddMessageEventFilter("CHAT_MSG_WHISPER_INFORM", hideLine)
 ChatFrame_AddMessageEventFilter("CHAT_MSG_CHANNEL_NOTICE", hideNotice)
 
@@ -399,6 +479,24 @@ SlashCmdList.BATTLE = function(raw)
 end
 
 frame:SetScript("OnEvent", function(_, event, ...)
+	if event == "ADDON_ACTION_BLOCKED" or event == "ADDON_ACTION_FORBIDDEN" then
+		local who = ...
+		if who == nil or who == "ForeverBattle" then
+			sendBlocked = true
+		end
+		return
+	end
+	if event == "PLAYER_REGEN_ENABLED" then
+		if waitingForCombat or #queue > 0 then
+			waitingForCombat = false
+			startPump()
+		end
+		return
+	end
+	if event == "CHAT_MSG_CHANNEL_NOTICE" then
+		hideChannel()
+		return
+	end
 	if event == "ADDON_LOADED" then
 		local name = ...
 		if name ~= "ForeverBattle" then
@@ -431,3 +529,7 @@ end)
 frame:RegisterEvent("ADDON_LOADED")
 frame:RegisterEvent("PLAYER_LOGIN")
 frame:RegisterEvent("PLAYER_LEVEL_UP")
+frame:RegisterEvent("PLAYER_REGEN_ENABLED")
+frame:RegisterEvent("ADDON_ACTION_BLOCKED")
+frame:RegisterEvent("ADDON_ACTION_FORBIDDEN")
+frame:RegisterEvent("CHAT_MSG_CHANNEL_NOTICE")
