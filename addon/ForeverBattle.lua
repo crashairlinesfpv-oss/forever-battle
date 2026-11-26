@@ -2,7 +2,7 @@
 -- A launcher on this computer reads the chat log and forwards it.
 -- The line is kept out of the chat windows. The game still writes it to the log.
 local PREFIX = "FB1|"
-local VERSION = "0.1.9"
+local VERSION = "0.1.10"
 local CHANNEL = "ForeverBattle"
 local CHANNEL_PASS = "foreverbattle"
 local DRIP = 1.25
@@ -75,27 +75,19 @@ local function ensureChannel()
 	return channelID()
 end
 
+local playerName
 local PUMP_LIMIT = 15
 local waitingForCombat = false
 local pumpTries = 0
-local flushPending = false
 local sendBlocked = false
 
 local function inCombat()
 	return type(InCombatLockdown) == "function" and InCombatLockdown()
 end
 
-local function hideChannel()
-	for i = 1, (NUM_CHAT_WINDOWS or 10) do
-		local cf = _G["ChatFrame" .. i]
-		if type(cf) == "table" then
-			if type(cf.RemoveChannel) == "function" then
-				pcall(cf.RemoveChannel, cf, CHANNEL)
-			elseif type(ChatFrame_RemoveChannel) == "function" then
-				pcall(ChatFrame_RemoveChannel, cf, CHANNEL)
-			end
-		end
-	end
+local function noteTry(text)
+	ForeverBattleDB = ForeverBattleDB or {}
+	ForeverBattleDB.lastTry = text
 end
 
 -- nil, true, and 0 are the answers this client gives for a message it took.
@@ -106,42 +98,7 @@ local function accepted(ok, result)
 	return result == nil or result == true or result == 0
 end
 
-local function scheduleFlush()
-	if flushPending then
-		return
-	end
-	flushPending = true
-	local function go()
-		flushPending = false
-		if type(LoggingChat) ~= "function" then
-			return
-		end
-		-- Closing the log is what makes the new line visible to the launcher.
-		pcall(LoggingChat, false)
-		pcall(LoggingChat, true)
-	end
-	if type(C_Timer) == "table" and type(C_Timer.After) == "function" then
-		C_Timer.After(0.4, go)
-	else
-		go()
-	end
-end
-
-local function trySend(send, line, target)
-	sendBlocked = false
-	local ok, result = pcall(send, line, "CHANNEL", nil, target)
-	return accepted(ok, result)
-end
-
-local function transmit(line)
-	if inCombat() then
-		return false
-	end
-	local id = ensureChannel()
-	if id < 1 then
-		return false
-	end
-	hideChannel()
+local function chatSenders()
 	local senders = {}
 	if type(C_ChatInfo) == "table" and type(C_ChatInfo.SendChatMessage) == "function" then
 		senders[#senders + 1] = C_ChatInfo.SendChatMessage
@@ -149,22 +106,81 @@ local function transmit(line)
 	if type(SendChatMessage) == "function" and SendChatMessage ~= senders[1] then
 		senders[#senders + 1] = SendChatMessage
 	end
-	local targets = { id, CHANNEL }
-	for _, send in ipairs(senders) do
-		for _, target in ipairs(targets) do
-			if trySend(send, line, target) then
-				scheduleFlush()
-				return true
-			end
+	return senders
+end
+
+local function tryChat(send, line, kind, target)
+	sendBlocked = false
+	local ok, result = pcall(send, line, kind, nil, target)
+	noteTry(kind .. " " .. tostring(target) .. " ok=" .. tostring(ok) .. " result=" .. tostring(result) .. " blocked=" .. tostring(sendBlocked))
+	return accepted(ok, result)
+end
+
+-- A whisper to yourself is the line this client's chat log actually records.
+-- The custom channel never showed up there, including the city test at 01:07.
+local function tryWhisper(line)
+	local who = playerName()
+	if who == "" or who == "Unknown" then
+		return false
+	end
+	for _, send in ipairs(chatSenders()) do
+		if tryChat(send, line, "WHISPER", who) then
+			return true
+		end
+		local first = who:match("^(%S+)")
+		if first and first ~= who and tryChat(send, line, "WHISPER", first) then
+			return true
 		end
 	end
 	return false
 end
 
+local function tryChannel(line)
+	local id = ensureChannel()
+	if id < 1 then
+		noteTry("channel missing")
+		return false
+	end
+	for _, send in ipairs(chatSenders()) do
+		if tryChat(send, line, "CHANNEL", id) or tryChat(send, line, "CHANNEL", CHANNEL) then
+			return true
+		end
+	end
+	return false
+end
+
+local function transmit(line)
+	local whispered = tryWhisper(line)
+	local channeled = tryChannel(line)
+	return whispered or channeled
+end
+
 local startPump
+
+local clickArmed = false
+
+local function onWorldClick()
+	if #queue == 0 or inCombat() then
+		return
+	end
+	if transmit(queue[1]) then
+		table.remove(queue, 1)
+	end
+end
+
+local function armClick()
+	if clickArmed then
+		return
+	end
+	clickArmed = true
+	if type(WorldFrame) == "table" and type(WorldFrame.HookScript) == "function" then
+		pcall(WorldFrame.HookScript, WorldFrame, "OnMouseDown", onWorldClick)
+	end
+end
 
 local function emitNow(line)
 	remember(line)
+	armClick()
 	if transmit(line) then
 		return
 	end
@@ -224,7 +240,7 @@ local function enqueue(line)
 	startPump()
 end
 
-local function playerName()
+function playerName()
 	local first, surname = UnitName("player")
 	if type(first) ~= "string" or first == "" then
 		return "Unknown"
@@ -493,10 +509,6 @@ frame:SetScript("OnEvent", function(_, event, ...)
 		end
 		return
 	end
-	if event == "CHAT_MSG_CHANNEL_NOTICE" then
-		hideChannel()
-		return
-	end
 	if event == "ADDON_LOADED" then
 		local name = ...
 		if name ~= "ForeverBattle" then
@@ -532,4 +544,3 @@ frame:RegisterEvent("PLAYER_LEVEL_UP")
 frame:RegisterEvent("PLAYER_REGEN_ENABLED")
 frame:RegisterEvent("ADDON_ACTION_BLOCKED")
 frame:RegisterEvent("ADDON_ACTION_FORBIDDEN")
-frame:RegisterEvent("CHAT_MSG_CHANNEL_NOTICE")
