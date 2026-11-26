@@ -2,7 +2,7 @@
 -- A launcher on this computer reads the chat log and forwards it.
 -- The line is hidden from chat. A whisper to yourself is not logged by the client.
 local PREFIX = "FB1|"
-local VERSION = "0.1.5"
+local VERSION = "0.1.6"
 local CHANNEL = "ForeverBattle"
 local CHANNEL_PASS = "foreverbattle"
 local DRIP = 1.25
@@ -366,7 +366,7 @@ SlashCmdList.BATTLE = function(raw)
 		status()
 	elseif text == "update" then
 		emitNow(PREFIX .. "U|" .. VERSION .. "|" .. newID())
-		say("Reload the UI to start the update. A desktop notice will say when it is ready.")
+		say("Reload the UI, then reload once more. The second reload says the result in this chat.")
 	elseif text == "test" then
 		sendLevel(UnitLevel("player") or 1, true)
 		if channelID() > 0 then
@@ -388,17 +388,20 @@ frame:SetScript("OnEvent", function(_, event, ...)
 			return
 		end
 		ForeverBattleDB = ForeverBattleDB or {}
-		local updated = ForeverBattleDB.seenVersion and ForeverBattleDB.seenVersion ~= VERSION
 		ForeverBattleDB.seenVersion = VERSION
-		if updated then
-			say("Updated to " .. VERSION .. ".")
-		end
 		return
 	end
 	if event == "PLAYER_LOGIN" then
 		enableLog()
 		ensureChannel()
 		sendHello()
+		say("Forever Battle " .. VERSION .. " loaded.")
+		if type(ForeverBattleReportID) == "string" and ForeverBattleReportID ~= "" and ForeverBattleDB.seenReport ~= ForeverBattleReportID then
+			ForeverBattleDB.seenReport = ForeverBattleReportID
+			if type(ForeverBattleReport) == "string" and ForeverBattleReport ~= "" then
+				say(ForeverBattleReport)
+			end
+		end
 		remindUpdate()
 		return
 	end

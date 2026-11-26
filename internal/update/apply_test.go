@@ -46,14 +46,14 @@ func TestApplyInstallsMatchingZip(t *testing.T) {
 
 func TestWriteOffer(t *testing.T) {
 	forever := filepath.Join(t.TempDir(), "_forever_")
-	if err := WriteOffer(forever, "0.2.0"); err != nil {
+	if err := WriteNotice(forever, "0.2.0", "Up to date.", "1"); err != nil {
 		t.Fatal(err)
 	}
 	data, err := os.ReadFile(filepath.Join(forever, "Interface", "AddOns", "ForeverBattle", "notice.lua"))
-	if err != nil || !strings.Contains(string(data), `"0.2.0"`) {
+	if err != nil || !strings.Contains(string(data), `"0.2.0"`) || !strings.Contains(string(data), `Up to date.`) {
 		t.Fatalf("notice %q %v", data, err)
 	}
-	if err := WriteOffer(forever, ""); err != nil {
+	if err := WriteNotice(forever, "", "", ""); err != nil {
 		t.Fatal(err)
 	}
 	data, err = os.ReadFile(filepath.Join(forever, "Interface", "AddOns", "ForeverBattle", "notice.lua"))

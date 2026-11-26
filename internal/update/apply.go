@@ -54,9 +54,9 @@ func Fetch(client *http.Client, manifestURL string) (Manifest, error) {
 	return manifest, nil
 }
 
-// WriteOffer stores the version the in-game addon should mention at load.
-// An empty version clears the notice.
-func WriteOffer(foreverDir, version string) error {
+// WriteNotice records the offered version and the result the addon says at load.
+// An empty reportID leaves the result unsaid.
+func WriteNotice(foreverDir, offer, report, reportID string) error {
 	if foreverDir == "" {
 		return nil
 	}
@@ -64,7 +64,9 @@ func WriteOffer(foreverDir, version string) error {
 	if err := os.MkdirAll(dest, 0o755); err != nil {
 		return err
 	}
-	body := "ForeverBattleOffer = " + strconv.Quote(version) + "\n"
+	body := "ForeverBattleOffer = " + strconv.Quote(offer) + "\n" +
+		"ForeverBattleReport = " + strconv.Quote(report) + "\n" +
+		"ForeverBattleReportID = " + strconv.Quote(reportID) + "\n"
 	return os.WriteFile(filepath.Join(dest, "notice.lua"), []byte(body), 0o644)
 }
 

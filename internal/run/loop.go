@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
@@ -334,7 +335,7 @@ func (a *app) maybeUpdate(_ context.Context, now bool) {
 	if err != nil {
 		log.Printf("update: %v", err)
 		if now {
-			notify.Notify("Forever Battle", "The update could not be installed. It will try again.")
+			a.reportUpdate("", "Update failed.", true)
 		}
 		return
 	}
@@ -345,38 +346,46 @@ func (a *app) maybeUpdate(_ context.Context, now bool) {
 		if err != nil {
 			log.Printf("update: %v", err)
 			if now {
-				notify.Notify("Forever Battle", "The update could not be installed. It will try again.")
+				a.reportUpdate("", "Update failed.", true)
 			}
 			return
-		}
-		if err := update.WriteOffer(a.cfg.WowDir, ""); err != nil {
-			log.Printf("update: %v", err)
 		}
 		a.offerNote = false
 		if changed {
 			log.Printf("addon updated to %s; reload the UI in game", version)
-			notify.Notify("Forever Battle", "Updated to "+version+". Reload the UI in game.")
+			a.reportUpdate("", "Update completed.", true)
 		} else if now {
 			log.Printf("addon is current (%s)", addon.Version(a.cfg.WowDir))
-			notify.Notify("Forever Battle", "Forever Battle is up to date.")
+			a.reportUpdate("", "Up to date.", true)
+		} else {
+			a.reportUpdate("", "", false)
 		}
 	case updateOffer:
-		if err := update.WriteOffer(a.cfg.WowDir, manifest.Addon.Version); err != nil {
-			log.Printf("update: %v", err)
-			return
-		}
 		if now || !a.offerNote {
 			log.Printf("addon %s is available; it shows in game after a reload", manifest.Addon.Version)
 			a.offerNote = true
 		}
+		a.reportUpdate(manifest.Addon.Version, "", false)
 	default:
-		if err := update.WriteOffer(a.cfg.WowDir, ""); err != nil {
-			log.Printf("update: %v", err)
-		}
 		a.offerNote = false
 		if now {
 			log.Printf("addon is current (%s)", installed)
+			a.reportUpdate("", "Up to date.", true)
+		} else {
+			a.reportUpdate("", "", false)
 		}
+	}
+}
+
+func (a *app) reportUpdate(offer, report string, tell bool) {
+	reportID := ""
+	if tell && report != "" {
+		reportID = strconv.FormatInt(time.Now().UnixNano(), 10)
+		log.Printf("update result: %s", report)
+		notify.Notify("Forever Battle", report+" Reload the UI to see it in chat.")
+	}
+	if err := update.WriteNotice(a.cfg.WowDir, offer, report, reportID); err != nil {
+		log.Printf("update: %v", err)
 	}
 }
 
