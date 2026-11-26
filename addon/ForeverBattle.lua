@@ -2,14 +2,13 @@
 -- A launcher on this computer reads the chat log and forwards it.
 -- The line is kept out of the chat windows. The game still writes it to the log.
 local PREFIX = "FB1|"
-local VERSION = "0.1.12"
+local VERSION = "0.1.13"
 local CHANNEL = "ForeverBattle"
 local CHANNEL_PASS = "foreverbattle"
 
 ForeverBattleDB = ForeverBattleDB or {}
 
 local frame = CreateFrame("Frame")
-local queue = {}
 
 local SLOTS = {
 	1, 2, 3, 15, 5, 4, 19, 9,
@@ -74,55 +73,35 @@ local function ensureChannel()
 end
 
 local playerName
--- CHANNEL requires a hardware event, and the target is the channel number as a string.
--- Calling it from the slash command is RestrictedForMacroChatMessages: Enter is swallowed.
--- The next click on the world is the hardware event, so the send happens there.
+-- An emote does not require a hardware event (ChatInfo SendChatMessageType).
+-- CHANNEL does, even in a city, and a world-click hook never ran on this client.
+-- The line is an emote so the chat log records it without a reload.
 
 local function speak(line)
-	local id = channelID()
 	ForeverBattleDB = ForeverBattleDB or {}
-	if type(id) ~= "number" or id < 1 then
-		ForeverBattleDB.lastTry = "no channel"
-		return false
-	end
 	local send = C_ChatInfo and C_ChatInfo.SendChatMessage or SendChatMessage
 	if type(send) ~= "function" then
 		ForeverBattleDB.lastTry = "no send"
-		return false
-	end
-	send(line, "CHANNEL", nil, tostring(id))
-	ForeverBattleDB.lastTry = "CHANNEL " .. tostring(id)
-	return true
-end
-
-local clickArmed = false
-
-local function onWorldClick()
-	while #queue > 0 do
-		if not speak(queue[1]) then
-			return
-		end
-		table.remove(queue, 1)
-	end
-end
-
-local function armClick()
-	if clickArmed then
 		return
 	end
-	clickArmed = true
-	if type(WorldFrame) == "table" and type(WorldFrame.HookScript) == "function" then
-		WorldFrame:HookScript("OnMouseDown", onWorldClick)
-	end
+	local ok, err = pcall(send, line, "EMOTE")
+	ForeverBattleDB.lastTry = "EMOTE ok=" .. tostring(ok) .. " " .. tostring(err)
 end
 
 local function emitNow(line)
 	remember(line)
-	queue[#queue + 1] = line
-	while #queue > 40 do
-		table.remove(queue, 1)
+end
+
+local function emitLive(line)
+	remember(line)
+	local function go()
+		speak(line)
 	end
-	armClick()
+	if type(C_Timer) == "table" and type(C_Timer.After) == "function" then
+		C_Timer.After(0, go)
+	else
+		go()
+	end
 end
 
 local function enqueue(line)
@@ -179,7 +158,7 @@ local function sendLevel(level, test)
 	end
 	local name, class, _, zone = identity()
 	local op = test and "T" or "L"
-	emitNow(string.format("%s%s|%s|%d|%s|%s|%d|%s", PREFIX, op, newID(), time(), name, class, level, zone))
+	emitLive(string.format("%s%s|%s|%d|%s|%s|%d|%s", PREFIX, op, newID(), time(), name, class, level, zone))
 	if not test then
 		ForeverBattleDB.lastLevel = level
 	end
@@ -371,7 +350,7 @@ SlashCmdList.BATTLE = function(raw)
 		say("Reload the UI, then reload once more. The second reload says the result in this chat.")
 	elseif text == "test" then
 		sendLevel(UnitLevel("player") or 1, true)
-		say("Click the ground once. The test goes to the admin, not the group.")
+		say("Sent a test level-up. It goes to the admin, not the group.")
 	elseif text == "gear" then
 		say("Gear updates are off in this version.")
 	else
