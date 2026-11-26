@@ -2,7 +2,7 @@
 -- A launcher on this computer reads the chat log and forwards it.
 -- The line is hidden from chat. A whisper to yourself is not logged by the client.
 local PREFIX = "FB1|"
-local VERSION = "0.1.6"
+local VERSION = "0.1.7"
 local CHANNEL = "ForeverBattle"
 local CHANNEL_PASS = "foreverbattle"
 local DRIP = 1.25
@@ -145,8 +145,31 @@ local function enqueue(line)
 	startPump()
 end
 
+local function playerName()
+	local name, realm
+	if type(UnitFullName) == "function" then
+		name, realm = UnitFullName("player")
+	end
+	if type(name) ~= "string" or name == "" then
+		name = UnitName("player")
+	end
+	if type(name) ~= "string" or name == "" then
+		name = "Unknown"
+	end
+	if type(realm) ~= "string" or realm == "" then
+		if type(GetRealmName) == "function" then
+			realm = GetRealmName()
+		end
+	end
+	name = sanitize(name)
+	if type(realm) == "string" and realm ~= "" then
+		name = name .. "-" .. sanitize(realm)
+	end
+	return name
+end
+
 local function identity()
-	local name = sanitize(UnitName("player") or "Unknown")
+	local name = playerName()
 	local _, class = UnitClass("player")
 	local level = plainNumber(UnitLevel("player"), 0)
 	local zone = sanitize(GetZoneText() or "")

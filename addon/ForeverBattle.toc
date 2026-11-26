@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: Forever Battle
 ## Notes: Send level-ups to your group.
-## Version: 0.1.6
+## Version: 0.1.7
 ## Author: Forever Battle
 ## SavedVariables: ForeverBattleDB
 
