@@ -18,6 +18,7 @@ import (
 
 	"foreverbattle/internal/addon"
 	"foreverbattle/internal/config"
+	"foreverbattle/internal/notify"
 	"foreverbattle/internal/proto"
 	"foreverbattle/internal/tail"
 	"foreverbattle/internal/update"
@@ -189,10 +190,13 @@ func (a *app) ingest(line string, fromSaved bool) {
 	if !ok {
 		return
 	}
-	if fromSaved && msg.Op == "U" {
-		return
-	}
 	if msg.Op == "U" {
+		if !acceptUpdate(fromSaved, msg.ID, a.cfg.HasSent) {
+			return
+		}
+		if msg.ID != "" {
+			a.cfg.Remember("update:" + msg.ID)
+		}
 		a.maybeUpdate(context.Background(), true)
 		return
 	}
@@ -290,6 +294,15 @@ const (
 	updateOffer
 )
 
+// acceptUpdate reports whether this update request should run.
+// A saved line needs an id so a later reload does not request it again.
+func acceptUpdate(fromSaved bool, id string, seen func(string) bool) bool {
+	if id == "" {
+		return !fromSaved
+	}
+	return !seen("update:" + id)
+}
+
 // decideUpdate applies a download when the player asked or the game is closed.
 // While the game is open, the new version is only recorded for the login message.
 func decideUpdate(newer, force, gameOpen bool) updateAction {
@@ -320,6 +333,9 @@ func (a *app) maybeUpdate(_ context.Context, now bool) {
 	manifest, err := update.Fetch(a.client, a.cfg.ManifestURL)
 	if err != nil {
 		log.Printf("update: %v", err)
+		if now {
+			notify.Notify("Forever Battle", "The update could not be installed. It will try again.")
+		}
 		return
 	}
 	installed := addon.Version(a.cfg.WowDir)
@@ -328,6 +344,9 @@ func (a *app) maybeUpdate(_ context.Context, now bool) {
 		version, changed, err := update.Apply(a.client, a.cfg.ManifestURL, a.cfg.WowDir)
 		if err != nil {
 			log.Printf("update: %v", err)
+			if now {
+				notify.Notify("Forever Battle", "The update could not be installed. It will try again.")
+			}
 			return
 		}
 		if err := update.WriteOffer(a.cfg.WowDir, ""); err != nil {
@@ -336,8 +355,10 @@ func (a *app) maybeUpdate(_ context.Context, now bool) {
 		a.offerNote = false
 		if changed {
 			log.Printf("addon updated to %s; reload the UI in game", version)
+			notify.Notify("Forever Battle", "Updated to "+version+". Reload the UI in game.")
 		} else if now {
 			log.Printf("addon is current (%s)", addon.Version(a.cfg.WowDir))
+			notify.Notify("Forever Battle", "Forever Battle is up to date.")
 		}
 	case updateOffer:
 		if err := update.WriteOffer(a.cfg.WowDir, manifest.Addon.Version); err != nil {

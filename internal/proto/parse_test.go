@@ -36,8 +36,12 @@ func TestExtractHelloAndUpdate(t *testing.T) {
 		t.Fatalf("%+v", hello)
 	}
 	up, ok := Extract("noise FB1|U|0.1.0")
-	if !ok || up.Op != "U" || up.Version != "0.1.0" {
+	if !ok || up.Op != "U" || up.Version != "0.1.0" || up.ID != "" {
 		t.Fatalf("%+v", up)
+	}
+	withID, ok := Extract("FB1|U|0.1.0|abc")
+	if !ok || withID.Version != "0.1.0" || withID.ID != "abc" {
+		t.Fatalf("%+v", withID)
 	}
 }
 

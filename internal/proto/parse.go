@@ -62,7 +62,8 @@ func Extract(line string) (Msg, bool) {
 			ItemName: f[7],
 		}, true
 	case "U":
-		return Msg{Op: op, Version: rest}, true
+		version, id, _ := strings.Cut(rest, "|")
+		return Msg{Op: op, Version: version, ID: id}, true
 	default:
 		return Msg{}, false
 	}

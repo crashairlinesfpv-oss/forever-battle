@@ -2,7 +2,7 @@
 -- A launcher on this computer reads the chat log and forwards it.
 -- The line is hidden from chat. A whisper to yourself is not logged by the client.
 local PREFIX = "FB1|"
-local VERSION = "0.1.4"
+local VERSION = "0.1.5"
 local CHANNEL = "ForeverBattle"
 local CHANNEL_PASS = "foreverbattle"
 local DRIP = 1.25
@@ -365,8 +365,8 @@ SlashCmdList.BATTLE = function(raw)
 	if text == "" or text == "status" then
 		status()
 	elseif text == "update" then
-		emitNow(PREFIX .. "U|" .. VERSION)
-		say("Asked the launcher to update. Reload the UI when it finishes.")
+		emitNow(PREFIX .. "U|" .. VERSION .. "|" .. newID())
+		say("Reload the UI to start the update. A desktop notice will say when it is ready.")
 	elseif text == "test" then
 		sendLevel(UnitLevel("player") or 1, true)
 		if channelID() > 0 then
