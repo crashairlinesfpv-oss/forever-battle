@@ -45,6 +45,20 @@ func TestExtractHelloAndUpdate(t *testing.T) {
 	}
 }
 
+func TestExtractCaretChatLine(t *testing.T) {
+	line := "11/27 01:55:00.000  Crash Airlines FB1^T^abc^1795736112^Crash Airlines^HUNTER^29^Duskwood"
+	msg, ok := Extract(line)
+	if !ok {
+		t.Fatal("expected a message")
+	}
+	if msg.Op != "T" || msg.ID != "abc" || msg.Name != "Crash Airlines" || msg.Class != "HUNTER" || msg.Level != 29 {
+		t.Fatalf("%+v", msg)
+	}
+	if msg.Zone != "Duskwood" || msg.TS != 1795736112 {
+		t.Fatalf("%+v", msg)
+	}
+}
+
 func TestExtractIgnoresUnknown(t *testing.T) {
 	if _, ok := Extract("hello"); ok {
 		t.Fatal("plain text is not a battle line")

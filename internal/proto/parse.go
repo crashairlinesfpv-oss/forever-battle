@@ -26,7 +26,13 @@ type Msg struct {
 }
 
 // Extract pulls an FB1 payload out of a chat-log or SavedVariables line.
+// Chat lines use "^" because SendChatMessage rejects "|".
 func Extract(line string) (Msg, bool) {
+	if !strings.Contains(line, marker) {
+		if i := strings.Index(line, "FB1^"); i >= 0 {
+			line = line[:i] + strings.ReplaceAll(line[i:], "^", "|")
+		}
+	}
 	i := strings.Index(line, marker)
 	if i < 0 {
 		return Msg{}, false

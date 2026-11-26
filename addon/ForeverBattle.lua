@@ -2,7 +2,7 @@
 -- A launcher on this computer reads the chat log and forwards it.
 -- The line is kept out of the chat windows. The game still writes it to the log.
 local PREFIX = "FB1|"
-local VERSION = "0.1.13"
+local VERSION = "0.1.14"
 local CHANNEL = "ForeverBattle"
 local CHANNEL_PASS = "foreverbattle"
 
@@ -23,6 +23,8 @@ end
 local function sanitize(text)
 	text = text or ""
 	text = text:gsub("|", "/")
+	text = text:gsub("%^", " ")
+	text = text:gsub("%%", "")
 	text = text:gsub('"', "'")
 	text = text:gsub("[\r\n]", " ")
 	return text
@@ -73,9 +75,11 @@ local function ensureChannel()
 end
 
 local playerName
--- An emote does not require a hardware event (ChatInfo SendChatMessageType).
--- CHANNEL does, even in a city, and a world-click hook never ran on this client.
--- The line is an emote so the chat log records it without a reload.
+-- SendChatMessage rejects "|". Warcraft Wiki, Valid chat message characters, byte 124:
+-- ERROR "invalid escape code in chat message". That is the error this client logged,
+-- and the error aborted the chat box, so Enter looked dead.
+-- The chat copy uses "^". SavedVariables keep the pipe form for the reload path.
+-- An emote needs no hardware event, so a level-up can send it on its own.
 
 local function speak(line)
 	ForeverBattleDB = ForeverBattleDB or {}
@@ -84,8 +88,8 @@ local function speak(line)
 		ForeverBattleDB.lastTry = "no send"
 		return
 	end
-	local ok, err = pcall(send, line, "EMOTE")
-	ForeverBattleDB.lastTry = "EMOTE ok=" .. tostring(ok) .. " " .. tostring(err)
+	send((line:gsub("|", "^")), "EMOTE")
+	ForeverBattleDB.lastTry = "EMOTE"
 end
 
 local function emitNow(line)
