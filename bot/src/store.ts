@@ -8,6 +8,7 @@ export interface Store {
   listPending(): Promise<Install[]>;
   getCharacter(key: string): Promise<Character | null>;
   putCharacter(row: Character): Promise<void>;
+  deleteCharacter(key: string): Promise<void>;
   listCharacters(): Promise<Character[]>;
   hasSeen(id: string): Promise<boolean>;
   markSeen(id: string, at: number): Promise<void>;

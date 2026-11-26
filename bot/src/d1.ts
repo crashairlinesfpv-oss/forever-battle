@@ -61,6 +61,9 @@ export function createD1Store(db: SQL): Store {
            updated = excluded.updated`,
       ).bind(row.key, row.name, row.class, row.level, row.zone, row.gear ? JSON.stringify(row.gear) : null, row.updated).run();
     },
+    async deleteCharacter(key) {
+      await db.prepare("DELETE FROM characters WHERE key = ?").bind(key).run();
+    },
     async listCharacters() {
       const rows = await db.prepare(
         "SELECT key, name, class, level, zone, gear, updated FROM characters",

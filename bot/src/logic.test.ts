@@ -101,6 +101,27 @@ describe("protocol v1", () => {
     expect(tg.sent).toHaveLength(0);
   });
 
+  it("keeps one row for the short, hyphenated, and full name", async () => {
+    const store = new MemoryStore();
+    const tg = new FakeTelegram();
+    await store.insertInstall({
+      id: "11111111-2222-4333-8444-555555555555",
+      label: "crashbox",
+      allowed: true,
+      created: now,
+      notified: true,
+    });
+    const hello = fixture("v1-hello.json");
+    await applyEvent(store, tg, settings, { ...hello, id: "a", char: "Crash", level: 28, zone: "Ironforge" }, now);
+    await applyEvent(store, tg, settings, { ...hello, id: "b", char: "Crash-Airlines", level: 28, zone: "Ironforge" }, now);
+    await applyEvent(store, tg, settings, { ...hello, id: "c", char: "Crash", level: 29, zone: "Stormwind" }, now);
+    const rows = await store.listCharacters();
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.name).toBe("Crash Airlines");
+    expect(rows[0]?.level).toBe(29);
+    expect(rows[0]?.zone).toBe("Stormwind");
+  });
+
   it("rejects a newer protocol", async () => {
     const store = new MemoryStore();
     const tg = new FakeTelegram();

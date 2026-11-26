@@ -41,6 +41,10 @@ export class MemoryStore implements Store {
     });
   }
 
+  async deleteCharacter(key: string): Promise<void> {
+    this.characters.delete(key);
+  }
+
   async listCharacters(): Promise<Character[]> {
     return [...this.characters.values()].map((row) => ({
       ...row,

@@ -145,12 +145,34 @@ async function groupID(store: Store, settings: Settings): Promise<string> {
   return (await store.getMeta("group_chat_id")) ?? "";
 }
 
+export function displayName(name: string): string {
+  return name.replace(/\s+/g, " ").trim().replace(/([^\s-])-([^\s-])/g, "$1 $2");
+}
+
 async function saveCharacter(store: Store, event: Incoming, now: number): Promise<void> {
-  const key = characterKey(event.char!);
-  const prev = await store.getCharacter(key);
+  const shown = clip(displayName(event.char!), 40);
+  const key = characterKey(shown);
+  const rows = await store.listCharacters();
+  let targetKey = key;
+  let targetName = shown;
+  if (!shown.includes(" ")) {
+    const fuller = rows.filter((row) => displayName(row.name).toLowerCase().startsWith(`${key} `));
+    if (fuller.length === 1) {
+      targetKey = fuller[0].key;
+      targetName = fuller[0].name;
+    }
+  } else {
+    const first = shown.split(" ")[0]?.toLowerCase() ?? "";
+    for (const row of rows) {
+      if (row.key === key) continue;
+      const other = displayName(row.name).toLowerCase();
+      if (other === key || other === first) await store.deleteCharacter(row.key);
+    }
+  }
+  const prev = await store.getCharacter(targetKey);
   const next: Character = {
-    key,
-    name: clip(event.char!, 40),
+    key: targetKey,
+    name: targetName,
     class: event.class ? clip(event.class, 24) : (prev?.class ?? ""),
     level: event.level && event.level > 0 ? event.level : (prev?.level ?? 0),
     zone: event.zone ? clip(event.zone, 80) : (prev?.zone ?? ""),
