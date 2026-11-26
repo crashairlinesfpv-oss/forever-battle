@@ -2,7 +2,7 @@
 -- A launcher on this computer reads the chat log and forwards it.
 -- The line is kept out of the chat windows. The game still writes it to the log.
 local PREFIX = "FB1|"
-local VERSION = "0.1.11"
+local VERSION = "0.1.12"
 local CHANNEL = "ForeverBattle"
 local CHANNEL_PASS = "foreverbattle"
 
@@ -74,10 +74,9 @@ local function ensureChannel()
 end
 
 local playerName
--- True only while a slash command or a mouse click is running.
--- C_ChatInfo.SendChatMessage to CHANNEL requires that hardware event, indoors too,
--- and the target is the channel number as a string. The call returns nothing.
-local hardware = false
+-- CHANNEL requires a hardware event, and the target is the channel number as a string.
+-- Calling it from the slash command is RestrictedForMacroChatMessages: Enter is swallowed.
+-- The next click on the world is the hardware event, so the send happens there.
 
 local function speak(line)
 	local id = channelID()
@@ -99,13 +98,10 @@ end
 local clickArmed = false
 
 local function onWorldClick()
-	if #queue == 0 then
-		return
-	end
-	hardware = true
-	local sent = speak(queue[1])
-	hardware = false
-	if sent then
+	while #queue > 0 do
+		if not speak(queue[1]) then
+			return
+		end
 		table.remove(queue, 1)
 	end
 end
@@ -122,9 +118,6 @@ end
 
 local function emitNow(line)
 	remember(line)
-	if hardware and speak(line) then
-		return
-	end
 	queue[#queue + 1] = line
 	while #queue > 40 do
 		table.remove(queue, 1)
@@ -377,14 +370,8 @@ SlashCmdList.BATTLE = function(raw)
 		emitNow(PREFIX .. "U|" .. VERSION .. "|" .. newID())
 		say("Reload the UI, then reload once more. The second reload says the result in this chat.")
 	elseif text == "test" then
-		hardware = true
 		sendLevel(UnitLevel("player") or 1, true)
-		hardware = false
-		if ForeverBattleDB.lastTry and ForeverBattleDB.lastTry:sub(1, 8) == "CHANNEL " then
-			say("Sent a test level-up. It goes to the admin, not the group.")
-		else
-			say("Click once in the world. A channel message has to come from a click or a command.")
-		end
+		say("Click the ground once. The test goes to the admin, not the group.")
 	elseif text == "gear" then
 		say("Gear updates are off in this version.")
 	else
